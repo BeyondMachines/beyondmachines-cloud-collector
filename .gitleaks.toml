@@ -1,0 +1,14 @@
+# Secret scanning: the default rules, plus an allowlist for the fake values the
+# tests use to prove that logs never contain a key or credential. Add a value
+# here only if it is fake and used in test/. Values only, never a whole path.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake test values"
+regexes = [
+  '''bm_live_k9_TOPSECRETcollectorkey000''',
+  '''TOPSECRETcollectorkey000''',
+  '''AKIAABCDEFGHIJKLMNOP''',
+  '''IQoJb3JpZ2luX2VjE''',
+]
