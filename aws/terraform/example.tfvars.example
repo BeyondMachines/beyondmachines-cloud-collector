@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and edit. Do not commit terraform.tfvars.
+# Better: pass the key with an environment variable instead of a file:
+#   read -s TF_VAR_collector_api_key && export TF_VAR_collector_api_key
+
+# regions  = ["eu-central-1", "eu-west-1"]
+# schedule = "cron(0 6 ? * SAT *)"
+# tag_keys = "Name"
