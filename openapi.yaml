@@ -176,6 +176,11 @@ paths:
         '409': { $ref: '#/components/responses/AlreadyScanned' }
         '413': { description: Body over 1 MB or more than 500 targets. }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503':
+          description: "try_later: the credential could not be decrypted right now (key service unavailable). Nothing was stored; retry with a new manifest_client_id and a new credential. Never a fallback to plaintext."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /cloud/manifests/{manifest_id}/:
     get:
       operationId: getManifest

@@ -32,7 +32,15 @@ test('no key and plaintext_allowed false: error, never plaintext', async () => {
   await assert.rejects(resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger(), pinned: empty }), { code: 'no_usable_key' });
 });
 
-test('keys only "next" or "retiring": error, never plaintext', async () => {
+test('only a "next" key: encrypt to it', async () => {
+  const { jwk } = testKeyPair();
+  const fetchImpl = keysRoute(() => jsonResponse(200, { keys: [{ ...jwk, status: 'next' }], plaintext_allowed: false }));
+  const result = await resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger(), pinned: empty });
+  assert.equal(result.mode, 'jwe');
+  assert.equal(result.key.kid, jwk.kid);
+});
+
+test('keys only "retiring": error, never plaintext', async () => {
   const { jwk } = testKeyPair();
   const fetchImpl = keysRoute(() => jsonResponse(200, { keys: [{ ...jwk, status: 'retiring' }], plaintext_allowed: true }));
   await assert.rejects(resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger(), pinned: empty }), { code: 'no_usable_key' });

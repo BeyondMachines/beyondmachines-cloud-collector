@@ -3,6 +3,7 @@
 //
 // The platform decides. The collector never chooses plaintext on its own:
 //   - keys call works, a "current" key exists  -> encrypt to it
+//     (no current key: the newest "next" key)
 //   - keys call works, no keys, plaintext_allowed true -> plaintext
 //   - keys call works, anything else             -> stop with an error
 //   - keys call fails with a network error       -> pinned key, else stop
@@ -17,8 +18,11 @@ export function loadPinnedKeys() {
   return JSON.parse(readFileSync(url, 'utf8'));
 }
 
+// The "current" key; with none, the newest "next" key (the platform lists
+// keys newest first). A key set with only "retiring" keys is an error.
 function currentKey(keySet) {
-  const key = (keySet?.keys || []).find((k) => k && k.status === 'current');
+  const keys = (keySet?.keys || []).filter(Boolean);
+  const key = keys.find((k) => k.status === 'current') || keys.find((k) => k.status === 'next');
   if (key) importRsaPublicJwk(key); // throws if unusable
   return key || null;
 }
