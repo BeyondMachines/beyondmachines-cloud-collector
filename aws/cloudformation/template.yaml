@@ -1,0 +1,209 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  BeyondMachines cloud collector. Lists resources with public IPv4 addresses
+  once a week and submits them to BeyondMachines with a 15-minute read-only
+  credential. Source: https://github.com/BeyondMachines/beyondmachines-cloud-collector
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: BeyondMachines }
+        Parameters: [CollectorApiKey, ApiUrl]
+      - Label: { default: Schedule and scope }
+        Parameters: [Schedule, Regions, TagKeys]
+      - Label: { default: Code package }
+        Parameters: [CodeS3Bucket, CodeS3Key]
+      - Label: { default: Naming }
+        Parameters: [NamePrefix]
+
+Parameters:
+  CollectorApiKey:
+    Type: String
+    NoEcho: true
+    MinLength: 10
+    Description: Collector key from the BeyondMachines platform (bm_live_...). Stored in Secrets Manager.
+  ApiUrl:
+    Type: String
+    Default: https://beyondmachines.net/api/v1
+    Description: BeyondMachines API base URL.
+  Schedule:
+    Type: String
+    Default: cron(0 6 ? * SAT *)
+    Description: EventBridge schedule. Weekly is enough; the platform scans at most once per 7 days.
+  Regions:
+    Type: String
+    Default: ''
+    Description: Comma-separated regions to list, for example eu-central-1,eu-west-1. Empty means all enabled regions.
+  TagKeys:
+    Type: String
+    Default: Name
+    Description: Tag keys sent with each resource. "Name" by default, "*" for all (max 20), "none" for no tags.
+  CodeS3Bucket:
+    Type: String
+    Description: S3 bucket holding the collector zip (deploy.sh fills this in).
+  CodeS3Key:
+    Type: String
+    Description: S3 key of the collector zip (deploy.sh fills this in).
+  NamePrefix:
+    Type: String
+    Default: bm-cloud-collector
+    AllowedPattern: '^[a-zA-Z0-9-]{1,40}$'
+    Description: Prefix for the function, roles, secret and log group.
+
+Resources:
+  # The collector key: lets the collector call the BeyondMachines API, nothing else.
+  ApiKeySecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub '${NamePrefix}/api-key'
+      Description: BeyondMachines collector key
+      SecretString: !Ref CollectorApiKey
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${NamePrefix}'
+      RetentionInDays: 30
+
+  # Role of the function itself: list public resources, read the key,
+  # write logs, and make the short verify credential.
+  CollectorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref NamePrefix
+      Description: BeyondMachines collector function role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: LambdaRunsTheCollector
+            Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: collector
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ListPublicResources
+                Effect: Allow
+                Action:
+                  - ec2:DescribeRegions
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeAddresses
+                  - ec2:DescribeInstances
+                  - elasticloadbalancing:DescribeLoadBalancers
+                Resource: '*'
+              - Sid: MakeVerifyCredential
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${NamePrefix}-verify'
+              - Sid: ReadCollectorKey
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref ApiKeySecret
+              - Sid: WriteOwnLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub '${LogGroup.Arn}'
+
+  # Role whose 15-minute session is sent to BeyondMachines. Read-only,
+  # describe calls only, and only the collector role may assume it.
+  VerifyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${NamePrefix}-verify'
+      Description: Read-only role BeyondMachines uses once per run to confirm your public addresses
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OnlyTheCollectorRole
+            Effect: Allow
+            Principal: { AWS: !GetAtt CollectorRole.Arn }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: verify
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadOnlyPublicAddressCheck
+                Effect: Allow
+                Action:
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeAddresses
+                  - ec2:DescribeInstances
+                  - ec2:DescribeRegions
+                  - elasticloadbalancing:DescribeLoadBalancers
+                Resource: '*'
+
+  CollectorFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: LogGroup
+    Properties:
+      FunctionName: !Ref NamePrefix
+      Description: BeyondMachines cloud collector
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: aws/index.handler
+      MemorySize: 256
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      Role: !GetAtt CollectorRole.Arn
+      Code:
+        S3Bucket: !Ref CodeS3Bucket
+        S3Key: !Ref CodeS3Key
+      LoggingConfig:
+        LogGroup: !Ref LogGroup
+      Environment:
+        Variables:
+          BM_API_URL: !Ref ApiUrl
+          BM_API_KEY_SECRET_ARN: !Ref ApiKeySecret
+          BM_VERIFY_ROLE_ARN: !GetAtt VerifyRole.Arn
+          BM_REGIONS: !Ref Regions
+          BM_TAGS: !Ref TagKeys
+
+  # A failed run is not retried automatically: a retry inside the same
+  # week would only get 409 or 429. The next scheduled run tries again.
+  CollectorInvokeConfig:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref CollectorFunction
+      Qualifier: $LATEST
+      MaximumRetryAttempts: 0
+
+  Schedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${NamePrefix}-schedule'
+      Description: Runs the BeyondMachines collector
+      ScheduleExpression: !Ref Schedule
+      State: ENABLED
+      Targets:
+        - Id: collector
+          Arn: !GetAtt CollectorFunction.Arn
+          Input: '{"source":"schedule"}'
+
+  SchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CollectorFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt Schedule.Arn
+
+Outputs:
+  FunctionName:
+    Description: Run it now with "aws lambda invoke --function-name <this> out.json"
+    Value: !Ref CollectorFunction
+  LogGroupName:
+    Description: Where the collector writes its logs
+    Value: !Ref LogGroup
+  CollectorRoleArn:
+    Value: !GetAtt CollectorRole.Arn
+  VerifyRoleArn:
+    Description: The read-only role whose 15-minute session is sent to BeyondMachines
+    Value: !GetAtt VerifyRole.Arn
+  ApiKeySecretArn:
+    Value: !Ref ApiKeySecret
