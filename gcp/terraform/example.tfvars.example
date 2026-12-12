@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and edit. Do not commit terraform.tfvars.
+# Pass the key with an environment variable instead of a file:
+#   read -s TF_VAR_collector_api_key && export TF_VAR_collector_api_key
+
+project_id = "my-project"
+# region   = "europe-west3"
+# schedule = "0 6 * * 6"
+# tag_keys = "name"
