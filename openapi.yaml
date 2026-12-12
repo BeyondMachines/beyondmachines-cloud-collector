@@ -484,11 +484,13 @@ components:
         resource_type: { type: string }
         status:
           type: string
-          enum: [scanned, over_limit, shared_edge]
+          enum: [scanned, over_limit, shared_edge, not_scanned]
           description: |
             scanned: takes a slot, one address scanned.
             over_limit: verified, not scanned: over your limit. No slot.
             shared_edge: listed, never scanned, no slot.
+            not_scanned: no address that can be scanned (private only, or already on your IP address list).
+        note: { type: string, description: Why, in one short sentence. }
         pinned: { type: boolean, description: Set by an org admin in the platform. Pinned resources are chosen first. }
         first_seen_at: { type: string, format: date-time, description: After pins, resources known longest are chosen first. }
         scanned_ip: { type: [string, 'null'], format: ipv4 }
