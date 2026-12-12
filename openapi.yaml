@@ -1,0 +1,534 @@
+openapi: 3.1.0
+info:
+  title: BeyondMachines Cloud Exposure API
+  version: 1.0.0-draft
+  summary: Submit publicly reachable cloud resources for attack surface scanning.
+  description: |
+    Version 1 (2026-12-12). Plan: documentation/easm_ip_scanning_plan.md, section 4; key
+    handling: documentation/cloud_credential_key_handling.md.
+
+    A collector running in your cloud account lists the resources that have public
+    addresses and submits them as a manifest. The manifest carries a short-lived,
+    read-only cloud credential, encrypted to a BeyondMachines public key (JWE). BeyondMachines
+    uses it once to confirm each resource belongs to your registered account, then
+    discards it. It is never stored.
+
+    ## Two keys
+
+    1. **Collector API key** (`bm_live_<id>_<secret>`): lets the collector call this API,
+       nothing else. Sent as `Authorization: Bearer <key>`.
+    2. **Cloud credential**: short-lived and read-only, sent inside the manifest in
+       `credential_jwe`. Used once to ask the provider which account it belongs to and
+       which public addresses the account has. Any address in the manifest the provider
+       does not return is rejected.
+
+    ## Cloud credential scope
+
+    | Provider | Lifetime | Permissions |
+    |---|---|---|
+    | AWS | at most 1 hour (STS allows 15 minutes and up) | `sts:GetCallerIdentity` (needs no permission), `ec2:DescribeNetworkInterfaces`, `ec2:DescribeAddresses`, `ec2:DescribeInstances`, `elasticloadbalancing:DescribeLoadBalancers` |
+    | GCP | access token, shortest lifetime allowed | `compute.addresses.list`, `compute.instances.list`, `compute.forwardingRules.list` |
+    | Azure | access token | Reader on `Microsoft.Network/publicIPAddresses` |
+
+    The credential cannot change anything and cannot read data, secrets or storage.
+    `ec2:DescribeNetworkInterfaces` is the main AWS check: nearly every public address
+    (instances, load balancers, NAT gateways, public databases) sits on a network interface.
+    The credential must expire no later than 1 hour after `collected_at`. The manifest must
+    arrive within 15 minutes of `collected_at`; a later one gets `400 manifest_stale` and the
+    collector should tell the user to run it again (it collects a new credential).
+
+    ## Weekly scan
+
+    A verified manifest starts the cloud scan for the organization, dispatched within
+    minutes. At most one cloud scan per organization per 7 days: a manifest sent inside
+    that window gets `409 already_scanned` with `next_scan_allowed_at`. The collector
+    should log it and exit normally. It is not an error. No manifest in a week means no
+    cloud scan that week.
+
+    ## Counting
+
+    Accepted resources share the extra IP address slots of your plan with addresses
+    entered by hand. Manual addresses always fit; cloud resources fill the remaining slots.
+
+    - One slot per resource, identified by its provider ID (`resource_id`), which does not
+      change when its addresses change. One address of the resource is scanned: the one
+      scanned last week while the resource still has it, otherwise the first in
+      `public_ips`. Its other addresses are listed as "not scanned: same resource".
+    - Over the limit: the same resources are scanned every week. Pinned resources first,
+      then the resources known longest. The rest are listed as "not scanned: over your
+      limit". There is no rotation.
+    - Slots are counted on the latest verified manifest. A resource missing from it frees
+      its slot at once.
+    - Shared edge resources (CloudFront, API Gateway, Cloud Run default URLs, Azure Front
+      Door) are listed as exposed sites or APIs, never scanned, and take no slot. This is
+      confirmed against the providers' published address lists, not only `resource_type`.
+
+    ## Rules
+
+    - Unknown fields are rejected (400).
+    - Request body at most 1 MB, at most 500 targets per manifest.
+    - One pending manifest per cloud account; at most one manifest per 5 minutes per key.
+      Otherwise 429 with Retry-After.
+    - Private, reserved and non-provider addresses are rejected. An address that
+      belongs to a different account rejects the whole manifest.
+    - A raw address list without a cloud credential is not accepted here. Addresses
+      without cloud proof are entered in the platform (Organization settings, IP addresses).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: https://beyondmachines.net/api/v1
+security:
+  - collectorKey: []
+paths:
+  /cloud/keys/:
+    get:
+      operationId: getEncryptionKeys
+      summary: Public keys for encrypting the cloud credential
+      description: |
+        Returns the RSA public keys the collector uses to encrypt the cloud credential,
+        in a JWKS-like set. No authentication. The same keys ship with each collector
+        release. The private keys live in AWS KMS and are never exported.
+
+        **No key published** (`keys` empty, `plaintext_allowed: true`): the platform has no
+        encryption key yet. Send the credential unencrypted in `credential` instead of
+        `credential_jwe`; HTTPS still protects it in transit. As soon as a key is published,
+        an unencrypted credential is refused with `400 encryption_required`: the decision is
+        the platform's, never the collector's, so it cannot be downgraded by an attacker.
+
+        Normally one key has status `current`. When a key is replaced, the new key is
+        published as `next` before it becomes `current`, and the old key stays as
+        `retiring` until `not_after`, so running collectors keep working. Use the
+        `current` key; a manifest encrypted to a `retiring` key is still accepted.
+      security: []
+      responses:
+        '200':
+          description: Current public keys
+          headers:
+            Cache-Control: { schema: { type: string }, description: 'For example max-age=3600.' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KeySet' }
+              examples:
+                no_key_yet:
+                  value: { keys: [], plaintext_allowed: true }
+                one_key:
+                  value:
+                    plaintext_allowed: false
+                    keys:
+                      - kid: bm-cloud-2026-12
+                        kty: RSA
+                        use: enc
+                        alg: RSA-OAEP-256
+                        n: '0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw'
+                        e: AQAB
+                        status: current
+                        not_before: '2026-12-01T00:00:00Z'
+                        not_after: '2027-12-31T00:00:00Z'
+  /cloud/manifests/:
+    post:
+      operationId: submitManifest
+      summary: Submit a manifest of public cloud resources
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Manifest' }
+            examples:
+              aws:
+                value:
+                  schema_version: '1'
+                  provider: aws
+                  account: { aws_account_id: '123456789012' }
+                  manifest_client_id: 6f1c2b4e-8a37-4d5e-9b0a-2c7d1e3f4a55
+                  collected_at: '2026-12-12T09:00:00Z'
+                  collector: { name: bm-cloud-collector, version: 0.1.0 }
+                  credential_jwe: 'eyJhbGciOiJSU0EtT0FFUC0yNTYiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiYm0tY2xvdWQtMjAyNi0xMiIsLi4ufQ.(encrypted key).(iv).(ciphertext).(tag)'
+                  targets:
+                    - resource_id: arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/web/50dc6c495c0c9188
+                      resource_type: aws.elbv2.alb
+                      region: eu-central-1
+                      hostname: web-123456.eu-central-1.elb.amazonaws.com
+                      public_ips: ['3.120.40.20', '3.120.40.21']
+                      tags: { env: prod }
+                    - resource_id: arn:aws:ec2:eu-central-1:123456789012:instance/i-0abc123def4567890
+                      resource_type: aws.ec2.instance
+                      region: eu-central-1
+                      public_ips: ['3.120.88.45']
+                    - resource_id: arn:aws:cloudfront::123456789012:distribution/E2Q7EXAMPLE
+                      resource_type: aws.cloudfront.distribution
+                      region: global
+                      hostname: d1abcd.cloudfront.net
+                      public_ips: []
+      responses:
+        '200':
+          description: |
+            Verified or rejected; verification runs during the request (a few seconds). A
+            verified manifest starts the weekly cloud scan (`scan` in the answer).
+          headers:
+            Location: { schema: { type: string }, description: URL of the manifest status }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManifestStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/AlreadyScanned' }
+        '413': { description: Body over 1 MB or more than 500 targets. }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /cloud/manifests/{manifest_id}/:
+    get:
+      operationId: getManifest
+      summary: Status of a submitted manifest
+      parameters:
+        - name: manifest_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Manifest status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ManifestStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No such manifest for this key's organization. }
+  /cloud/usage/:
+    get:
+      operationId: getUsage
+      summary: Extra IP address slots used, pinned resources and resources over the limit
+      responses:
+        '200':
+          description: Current usage
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Usage' }
+              examples:
+                over_limit:
+                  value:
+                    limit: 16
+                    used: 16
+                    manual_addresses: 10
+                    held_after_removal: 1
+                    cloud_resources: 9
+                    cloud_resources_scanned: 5
+                    over_limit: 4
+                    shared_edge: 3
+                    pinned: ['arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/web/50dc6c495c0c9188']
+                    last_scan_started_at: '2026-12-12T09:04:00Z'
+                    next_scan_allowed_at: '2026-12-19T09:04:00Z'
+                    resources:
+                      - resource_id: arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/web/50dc6c495c0c9188
+                        resource_type: aws.elbv2.alb
+                        status: scanned
+                        pinned: true
+                        first_seen_at: '2026-10-03T09:00:00Z'
+                        scanned_ip: 3.120.40.20
+                        not_scanned_ips: ['3.120.40.21']
+                      - resource_id: arn:aws:ec2:eu-central-1:123456789012:instance/i-07f9e2d1c0b0a9988
+                        resource_type: aws.ec2.instance
+                        status: over_limit
+                        pinned: false
+                        first_seen_at: '2026-12-05T09:00:00Z'
+                        scanned_ip: null
+                        not_scanned_ips: ['3.120.90.14']
+                      - resource_id: arn:aws:cloudfront::123456789012:distribution/E2Q7EXAMPLE
+                        resource_type: aws.cloudfront.distribution
+                        status: shared_edge
+                        pinned: false
+                        first_seen_at: '2026-10-03T09:00:00Z'
+                        scanned_ip: null
+                        not_scanned_ips: []
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    collectorKey:
+      type: http
+      scheme: bearer
+      description: |
+        Collector key in the form bm_live_<id>_<secret>, created by an organization
+        admin and shown once. Stored as a SHA-256 hash. Valid 180 days; a replacement key
+        overlaps the old one by 14 days. The key can only submit manifests and read their
+        status and usage.
+  responses:
+    BadRequest:
+      description: |
+        Schema error (`invalid`), `manifest_stale`, `encryption_required`, `unknown_key`,
+        `bad_envelope` (cannot be decrypted, or the header does not match the manifest),
+        `replayed` (manifest_client_id seen before). The body lists each problem.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing, unknown, expired or revoked key.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: The cloud account is not registered for this organization, is paused, or the plan has no extra IP addresses (the micro band has none).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    AlreadyScanned:
+      description: |
+        A cloud scan for this organization started less than 7 days ago. The manifest is
+        not processed and the credential is discarded unread. The collector should log the
+        message and exit normally; this is the expected answer when it runs more often
+        than weekly.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AlreadyScanned' }
+          examples:
+            already_scanned:
+              value:
+                error: already_scanned
+                message: One cloud scan per organization per 7 days. The next scan can start from 19 Dec 2026 09:04 UTC.
+                last_scan_started_at: '2026-12-12T09:04:00Z'
+                next_scan_allowed_at: '2026-12-19T09:04:00Z'
+    TooManyRequests:
+      description: A manifest for this account is still pending, or the key sent one less than 5 minutes ago.
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds to wait. }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    KeySet:
+      type: object
+      required: [keys, plaintext_allowed]
+      properties:
+        plaintext_allowed: { type: boolean, description: True only while no key is published. }
+        keys:
+          type: array
+          items: { $ref: '#/components/schemas/PublicKey' }
+    PublicKey:
+      type: object
+      description: An RSA public key in JWK form (RFC 7517), with BeyondMachines status fields.
+      required: [kid, kty, use, alg, n, e, status]
+      properties:
+        kid: { type: string, maxLength: 64, description: Key ID. Sent back in the JWE header. }
+        kty: { type: string, const: RSA }
+        use: { type: string, const: enc }
+        alg: { type: string, const: RSA-OAEP-256 }
+        n: { type: string, description: Modulus, base64url. }
+        e: { type: string, description: Exponent, base64url. }
+        status: { type: string, enum: [current, next, retiring] }
+        not_before: { type: string, format: date-time }
+        not_after: { type: string, format: date-time }
+    Manifest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, provider, account, manifest_client_id, collected_at, targets]
+      description: Exactly one of `credential_jwe` and `credential`.
+      properties:
+        schema_version: { type: string, const: '1' }
+        provider: { type: string, enum: [aws, gcp, azure] }
+        account:
+          type: object
+          additionalProperties: false
+          description: Exactly one key, matching the provider. Must match the account the credential belongs to.
+          properties:
+            aws_account_id: { type: string, pattern: '^[0-9]{12}$' }
+            gcp_project_id: { type: string, pattern: '^[a-z][a-z0-9-]{4,28}[a-z0-9]$' }
+            azure_subscription_id: { type: string, format: uuid }
+        manifest_client_id:
+          type: string
+          format: uuid
+          description: A new random UUID per manifest, made by the collector. Part of the associated data; a value seen before is rejected.
+        collected_at:
+          type: string
+          format: date-time
+          description: Part of the associated data. Rejected with `400 manifest_stale` when more than 15 minutes before receipt or in the future.
+        collector:
+          type: object
+          additionalProperties: false
+          properties:
+            name: { type: string, maxLength: 64 }
+            version: { type: string, maxLength: 32 }
+        credential_jwe: { $ref: '#/components/schemas/CredentialJwe' }
+        credential:
+          $ref: '#/components/schemas/CredentialPlaintext'
+          description: 'Only while `GET /cloud/keys/` answers `plaintext_allowed: true`. Otherwise `400 encryption_required`.'
+        targets:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Target' }
+    CredentialJwe:
+      type: string
+      maxLength: 16384
+      description: |
+        The cloud credential as a JWE in compact serialization (RFC 7516), on top of HTTPS.
+        This keeps it out of API gateway and application logs, error reports, and
+        TLS-inspecting proxies on the customer side. Any JWE library makes it.
+
+        **Algorithms.** `alg: RSA-OAEP-256` (the content key wrapped with RSA-OAEP, SHA-256,
+        to the public key named by `kid` from `GET /cloud/keys/`), `enc: A256GCM`.
+
+        **Protected header**, all required, compared with the manifest by the server:
+
+            {"alg": "RSA-OAEP-256", "enc": "A256GCM", "kid": "<kid>",
+             "bm_provider": "<provider>", "bm_account": "<account id>",
+             "bm_manifest": "<manifest_client_id>", "bm_collected_at": "<collected_at>"}
+
+        The header is authenticated by AES-GCM, so a captured credential cannot be replayed
+        for another account, another manifest or later.
+
+        **Payload:** the `CredentialPlaintext` object as UTF-8 JSON.
+
+        **Handling.** The private key stays in AWS KMS; the server calls KMS Decrypt. The
+        credential is used once to verify the manifest, never logged and never stored.
+        The account is taken from the credential itself, then compared with `account`.
+    CredentialPlaintext:
+      type: object
+      additionalProperties: false
+      description: |
+        AWS: `access_key_id`, `secret_access_key`, `session_token`, `expires_at`.
+        GCP: `access_token`, `expires_at`. Azure: `access_token`, `expires_at`.
+        `expires_at` at most 1 hour after `collected_at`. Only the read-only permissions
+        listed in the API description.
+      required: [expires_at]
+      properties:
+        access_key_id: { type: string, maxLength: 128 }
+        secret_access_key: { type: string, maxLength: 128 }
+        session_token: { type: string, maxLength: 4096 }
+        access_token: { type: string, maxLength: 4096 }
+        expires_at: { type: string, format: date-time }
+    Target:
+      type: object
+      additionalProperties: false
+      required: [resource_id, resource_type, region, public_ips]
+      properties:
+        resource_id:
+          type: string
+          maxLength: 512
+          description: |
+            The provider's stable ID for the resource: the AWS ARN, the GCP resource link
+            (`projects/<project>/regions/<region>/forwardingRules/<name>`), or the Azure
+            resource ID (`/subscriptions/<id>/resourceGroups/<rg>/providers/...`). It does not
+            change when the resource's addresses change, so the resource keeps its slot and
+            its findings. One slot per resource_id.
+        resource_type:
+          type: string
+          description: |
+            Shared edge types are listed in the platform as an exposed site or API, never
+            scanned, and take no slot: `aws.cloudfront.distribution`, `aws.apigateway.api`,
+            `gcp.run.service` (default run.app URL), `azure.frontdoor.endpoint`. Their
+            addresses are confirmed against the providers' published lists, whatever the
+            type says. A custom domain pointing at one is still scanned by name in the
+            domain scan.
+          enum:
+            - aws.ec2.instance
+            - aws.ec2.eip
+            - aws.ec2.eni
+            - aws.ec2.nat_gateway
+            - aws.elbv2.alb
+            - aws.elbv2.nlb
+            - aws.elb.classic
+            - aws.cloudfront.distribution
+            - aws.apigateway.api
+            - gcp.compute.instance
+            - gcp.compute.address
+            - gcp.compute.forwarding_rule
+            - gcp.run.service
+            - azure.network.public_ip
+            - azure.frontdoor.endpoint
+        region: { type: string, maxLength: 32, description: Provider region, or global. }
+        hostname: { type: string, maxLength: 253, description: Provider-native hostname only (for example *.elb.amazonaws.com). Custom domains are refused; add those as domains. }
+        public_ips:
+          type: array
+          maxItems: 16
+          description: |
+            Public IPv4 addresses of the resource. One is scanned (the one scanned last week
+            while still present, otherwise the first); the others are listed as "not
+            scanned: same resource". May be empty for shared edge types.
+          items: { type: string, format: ipv4 }
+        tags:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 128 }
+          description: Optional. Used for display only. Pinning is set in the platform.
+    ManifestStatus:
+      type: object
+      required: [manifest_id, status, received_at]
+      properties:
+        manifest_id: { type: string, format: uuid }
+        status: { type: string, enum: [verified, rejected] }
+        error: { type: [string, 'null'], description: 'When rejected as a whole: account_mismatch, credential_invalid, credential_expired, permission_denied.' }
+        received_at: { type: string, format: date-time }
+        verified_at: { type: [string, 'null'], format: date-time }
+        accepted:
+          type: integer
+          description: Resources verified as belonging to the account, shared edge included.
+        rejected:
+          type: array
+          items:
+            type: object
+            properties:
+              resource_id: { type: string }
+              reason:
+                type: string
+                enum: [not_found, not_public, private_address, not_provider_address, other_account, unsupported_type, permission_denied, bad_region]
+        scan:
+          type: [object, 'null']
+          description: The weekly cloud scan this manifest started. Null while pending or when rejected.
+          properties:
+            task_id: { type: string, format: uuid }
+            status: { type: string, enum: [queued, dispatched, complete, failed] }
+            resources_scanned: { type: integer }
+            over_limit: { type: integer }
+    ResourceUsage:
+      type: object
+      required: [resource_id, resource_type, status, pinned]
+      properties:
+        resource_id: { type: string }
+        resource_type: { type: string }
+        status:
+          type: string
+          enum: [scanned, over_limit, shared_edge]
+          description: |
+            scanned: takes a slot, one address scanned.
+            over_limit: verified, not scanned: over your limit. No slot.
+            shared_edge: listed, never scanned, no slot.
+        pinned: { type: boolean, description: Set by an org admin in the platform. Pinned resources are chosen first. }
+        first_seen_at: { type: string, format: date-time, description: After pins, resources known longest are chosen first. }
+        scanned_ip: { type: [string, 'null'], format: ipv4 }
+        not_scanned_ips:
+          type: array
+          description: Addresses of this resource not scanned (same resource, or the whole resource is over the limit).
+          items: { type: string, format: ipv4 }
+    Usage:
+      type: object
+      properties:
+        limit: { type: integer, description: Extra IP address slots in the plan, shared by manual addresses and cloud resources. }
+        used: { type: integer, description: manual_addresses + held_after_removal + cloud_resources_scanned. }
+        manual_addresses: { type: integer, description: Addresses entered in the platform. Always fit. }
+        held_after_removal: { type: integer, description: Slots of removed manual addresses, held for 30 days after the removal. }
+        cloud_resources: { type: integer, description: Resources in the latest verified manifests, shared edge excluded. }
+        cloud_resources_scanned: { type: integer, description: One slot each, one address each scanned. }
+        over_limit: { type: integer, description: 'Verified, not scanned: over your limit.' }
+        shared_edge: { type: integer, description: Listed, never scanned, no slot. }
+        pinned:
+          type: array
+          description: resource_id of each pinned resource.
+          items: { type: string }
+        resources:
+          type: array
+          items: { $ref: '#/components/schemas/ResourceUsage' }
+        last_scan_started_at: { type: [string, 'null'], format: date-time }
+        next_scan_allowed_at: { type: [string, 'null'], format: date-time, description: Earliest time a new manifest starts a scan. Earlier manifests get 409 already_scanned. }
+    AlreadyScanned:
+      type: object
+      required: [error, message, next_scan_allowed_at]
+      properties:
+        error: { type: string, const: already_scanned }
+        message: { type: string }
+        last_scan_started_at: { type: string, format: date-time }
+        next_scan_allowed_at: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items: { type: string }

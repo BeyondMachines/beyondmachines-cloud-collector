@@ -1,0 +1,18 @@
+{
+  "name": "bm-cloud-collector",
+  "version": "0.1.0",
+  "description": "Lists public cloud addresses in your account and submits them to BeyondMachines for attack surface scanning.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BeyondMachines/beyondmachines-cloud-collector.git"
+  }
+}
