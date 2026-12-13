@@ -118,7 +118,7 @@ A failed run is not retried by the scheduler. The next weekly run tries again.
 - Uses the credential once against fixed provider endpoints.
 - Discards the credential. It is never stored, cached or logged.
 - Accepts resources the provider confirms. Rejects the rest with a reason.
-- Starts the weekly scan, at most once per 7 days per organization.
+- Starts the weekly scan, at most once per week per organization, at least 6 days apart.
 
 ## What is logged
 

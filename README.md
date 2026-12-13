@@ -10,7 +10,7 @@ A small function that runs in your own cloud account once a week.
 
 Open source, MIT licence. Node.js 22, **zero third-party dependencies**: the code you read here is all the code that runs. On AWS it uses the AWS SDK that the Lambda runtime already ships. Encryption uses Node's built-in `node:crypto`.
 
-Supported: **AWS** (Lambda) and **Google Cloud** (Cloud Functions). Azure is planned, see [azure/README.md](azure/README.md).
+Supported: **AWS** (Lambda), in production use, and **Google Cloud** (Cloud Functions), in beta. Azure is planned, see [azure/README.md](azure/README.md).
 
 ## How it works
 
@@ -111,7 +111,7 @@ Neither credential can change anything, and neither can read data, secrets or st
 
 - The collector runs weekly by default (Saturday 06:00 UTC).
 - A verified manifest starts your cloud scan within minutes.
-- The platform runs at most one cloud scan per organization per 7 days. A manifest inside that window gets `409 already_scanned` with the time the next scan may start. The collector logs this and ends normally. It is **not** an error.
+- The platform runs at most one cloud scan per organization per week, at least 6 days apart. A manifest sent sooner gets `409 already_scanned` with the time the next scan may start. The collector logs this and ends normally. It is **not** an error.
 - No manifest in a week means no cloud scan that week.
 
 ## Quick start: AWS
@@ -144,7 +144,9 @@ aws lambda invoke --function-name bm-cloud-collector --cli-read-timeout 310 out.
 aws logs tail /aws/lambda/bm-cloud-collector --since 15m
 ```
 
-## Quick start: Google Cloud
+## Quick start: Google Cloud (beta)
+
+**Beta.** The Google Cloud collector passes its tests and Terraform validation, but has not yet run in a production project. Please report problems through an issue, or to infosec@beyondmachines.net for anything security related.
 
 You need Terraform, `gcloud` signed in (`gcloud auth application-default login`), and a collector key. Step-by-step guide: [docs/gcp.md](docs/gcp.md).
 
@@ -213,7 +215,7 @@ Errors show in the logs as `collector failed` with a `code`.
 
 | Code | Meaning | What to do |
 |---|---|---|
-| `already_scanned` (HTTP 409) | Not an error. A scan ran in the last 7 days. | Nothing. |
+| `already_scanned` (HTTP 409) | Not an error. A scan ran in the last 6 days. | Nothing. |
 | `manifest_stale` | The manifest arrived over 15 minutes after collection, or the clock is wrong. | Run again. |
 | `encryption_required` | The platform now requires encryption. | Run again. If it repeats, update the collector. |
 | `unknown_key` | The encryption key was retired. | Update the collector to the latest release. |
@@ -239,7 +241,7 @@ You do not have to run this code. Any program that follows the API can send mani
 | Method and path | What it does |
 |---|---|
 | `GET /cloud/keys/` | The platform's public encryption keys (JWK set) and whether plaintext is still allowed. No authentication. |
-| `POST /cloud/manifests/` | Send a manifest: account, resources, public addresses and the encrypted 15-minute credential. Verification runs during the request (a few seconds) and the answer is `200` with `verified` or `rejected` and the reason. `409 already_scanned` means a scan ran in the last 7 days. Other errors are in [Troubleshooting](#troubleshooting). |
+| `POST /cloud/manifests/` | Send a manifest: account, resources, public addresses and the encrypted 15-minute credential. Verification runs during the request (a few seconds) and the answer is `200` with `verified` or `rejected` and the reason. `409 already_scanned` means a scan ran in the last 6 days. Other errors are in [Troubleshooting](#troubleshooting). |
 | `GET /cloud/manifests/{manifest_id}/` | Status of one manifest (`verified` or `rejected`) and of the scan it started. |
 | `GET /cloud/usage/` | Extra IP address slots used, and resources over the limit in your plan. |
 

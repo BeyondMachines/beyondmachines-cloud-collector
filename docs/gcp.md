@@ -1,5 +1,7 @@
 # Google Cloud: step by step
 
+**Beta.** The Google Cloud collector passes its tests and Terraform validation, but has not yet run in a production project. Please report problems through an issue, or to infosec@beyondmachines.net for anything security related.
+
 This guide assumes you have never deployed a Cloud Function. It takes about 15 minutes, most of it waiting for the first build.
 
 ## What gets created
