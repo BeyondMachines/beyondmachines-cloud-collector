@@ -40,7 +40,7 @@ What each file does, in plain words.
 | `common/http.mjs` | GET JSON with a timeout. | `requests.get(...).json()` |
 | `common/jwe.mjs` | Builds the encrypted credential (JWE). | `cryptography` OAEP + AESGCM |
 | `common/keys.mjs` | Asks the platform for its key and decides: encrypt, plaintext, or stop. | |
-| `common/keys.pinned.json` | Platform public key shipped with the release, used only when the key endpoint is unreachable. Empty until launch. | |
+| `common/keys.pinned.json` | Platform public key shipped with the release, used only when the key endpoint is unreachable. | |
 | `common/manifest.mjs` | Builds the manifest, trims targets (private IPs, duplicates, 500 cap, order), validates against the contract. | a DRF serializer, client side |
 | `common/submit.mjs` | Sends the manifest, retries 429 and 5xx, turns answers into log lines or errors. | |
 | `common/run.mjs` | The run itself, in order: key, encryption choice, account, listing, credential, send. | a management command `handle()` |
