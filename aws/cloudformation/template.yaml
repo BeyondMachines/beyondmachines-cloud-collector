@@ -173,7 +173,7 @@ Resources:
       Qualifier: $LATEST
       MaximumRetryAttempts: 0
 
-  Schedule:
+  ScheduleRule:
     Type: AWS::Events::Rule
     Properties:
       Name: !Sub '${NamePrefix}-schedule'
@@ -191,7 +191,7 @@ Resources:
       FunctionName: !Ref CollectorFunction
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
-      SourceArn: !GetAtt Schedule.Arn
+      SourceArn: !GetAtt ScheduleRule.Arn
 
 Outputs:
   FunctionName:
