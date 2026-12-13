@@ -11,6 +11,10 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - README: documentation index, API summary, and how the repository is checked.
 - PR Bouncer security review on every pull request (Semgrep, Gitleaks, AI review).
 
+### Changed
+
+- The platform now publishes its encryption key and refuses unencrypted credentials. This release pins that key (`bm-cloud-2027`, thumbprint `hOHChpkG6mfVqvfueTm1VoQb6P3XCJN2-uaJnCCyjk8`) for use when the key endpoint cannot be reached.
+
 ### Fixed
 
 - CloudFormation: the schedule resource had the same logical ID as the `Schedule` parameter, so the stack failed validation. Renamed to `ScheduleRule`.

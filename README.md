@@ -105,6 +105,8 @@ Neither credential can change anything, and neither can read data, secrets or st
 
 **Why the platform decides, not the collector.** The collector never chooses plaintext on its own. If the key call fails, times out, or returns something odd, the collector stops and sends nothing. As soon as a key is published, the platform refuses plaintext with `400 encryption_required`. So an attacker who blocks the key call cannot force a downgrade. The collector also carries a pinned copy of the platform key (`common/keys.pinned.json`), used only when the key endpoint cannot be reached at all.
 
+**The platform key.** Key ID `bm-cloud-2027`, RSA 4096, held in AWS KMS. JWK thumbprint (RFC 7638, SHA-256): `hOHChpkG6mfVqvfueTm1VoQb6P3XCJN2-uaJnCCyjk8`. Compare it with the key the collector logs or with `GET /cloud/keys/`.
+
 ## Once a week, and the 409 answer
 
 - The collector runs weekly by default (Saturday 06:00 UTC).

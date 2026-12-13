@@ -1,3 +1,15 @@
 {
-  "keys": []
+  "keys": [
+    {
+      "kid": "bm-cloud-2027",
+      "kty": "RSA",
+      "use": "enc",
+      "alg": "RSA-OAEP-256",
+      "n": "95_x5-sxYBdeTS1H1mO5PcV2BBnH245i6z-oN2G_G6mob-n99qxdD3tBy88sOU1ZrkyMJ0RERBwlX7wwBbp74EOr_6W_9I9Z3_jYgdUvjGUnVmrGWsSVNarW5V8Db_1phuyRk2Ra-u4jBDzCBJsWzomC1Y6D5sdAL08Ap5-T07Q7gKVVoxHgrbLZqdhVj9wusVB_D7y21NzdhGZw3uHYlEYGgP3fCSOzKYucXhDxWviY5bqKEMZaInHVhmk1-sOv33_-Q5aeDtW-1ieyLdl_WkgdDBqlegp85hN9f0CjNa6Et2mPuG_itnLfMSEDkgiy7r0EaVdcls1OQKwsP3vtc7iRnj3ieGQ2xEussDepdkcnb-v-SY9iLI5yeFkO7ROVJ40VECk3q1f7n7CSDUO4CORi8H1RNXy0bFLc1TD1DrM_RCa0pmQMCcCoyQSbKB6zfk3vu5OLRfvVTIGZdainRvIScdGjVOU1BDstt449NczFxTmyETWq9RE4BVOlxhx04_l8CzlBgPGLgm8ai5aPxhyPcvgthAd-Fv3rrdxwvnT1epSPpRC1oeyVj-ztjQ8JHh-bUOyEQXcumF8rvkofamxHxYN3mvpwJ2e8kfDKOV5Rqpf0Hoe-XwU3UR17Ae9jl0LOfrYAP1iA1WI6f4eoU3CoCtKcesy8yqba83RLYOk",
+      "e": "AQAB",
+      "status": "current",
+      "not_before": "2026-12-13T12:36:00.911223Z",
+      "not_after": "2028-12-12T12:36:00.911223Z"
+    }
+  ]
 }

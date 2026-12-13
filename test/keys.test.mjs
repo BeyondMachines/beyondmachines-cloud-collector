@@ -74,7 +74,10 @@ test('keys call returns garbage: error, never plaintext', async () => {
   await assert.rejects(resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger(), pinned: empty }), { code: 'keys_unavailable' });
 });
 
-test('the shipped pinned file is used by default and is empty for now', async () => {
+test('the shipped pinned file is used by default and holds the platform key', async () => {
   const fetchImpl = keysRoute(() => { throw networkError(); });
-  await assert.rejects(resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger() }), { code: 'keys_unavailable' });
+  const result = await resolveEncryption({ apiUrl, fetchImpl, logger: captureLogger() });
+  assert.equal(result.mode, 'jwe');
+  assert.equal(result.source, 'pinned');
+  assert.equal(result.key.kid, 'bm-cloud-2027');
 });
