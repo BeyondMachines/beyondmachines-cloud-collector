@@ -18,7 +18,7 @@ gcp/               Cloud Function and GCP listing; terraform/, deploy.sh
 azure/             plan only
 test/              node --test files, fakes, and the JWE test vector script
 docs/              customer documentation
-openapi.yaml       the API contract (copy of goya-core documentation/easm_ip_scanning_openapi.yaml)
+openapi.yaml       the API contract (copy of the contract in the platform repository)
 ```
 
 Providers only talk to their cloud through a small interface, so tests run with fakes and no network:
@@ -105,7 +105,7 @@ Once a year, and when a provider announces a deprecation:
 
 ## JWE interop rule
 
-The platform side decrypts in goya-core. Its test `easm_scanner/test_cloud.py` must be able to decrypt the output of `test/vectors/make-vector.mjs`.
+The platform decrypts in its own (private) repository. Its cloud tests must be able to decrypt the output of `test/vectors/make-vector.mjs`.
 
 **Any change to the envelope** (algorithms, header fields, their order or names, payload fields, encoding) is made in **both repositories together**, with tests on both sides, and released together. The platform must accept the new form before any collector sends it.
 
@@ -127,4 +127,4 @@ When the platform replaces its key (every 2 years, or at once on suspicion), rel
 
 ## Contract changes
 
-`openapi.yaml` is a copy. The source is `documentation/easm_ip_scanning_openapi.yaml` in goya-core. When it changes, copy it here and check `common/manifest.mjs` (fields, limits, resource types) and `common/submit.mjs` (answers) against it.
+`openapi.yaml` is a copy. The source is in the platform repository. When it changes, copy it here and check `common/manifest.mjs` (fields, limits, resource types) and `common/submit.mjs` (answers) against it.

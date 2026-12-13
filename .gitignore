@@ -21,3 +21,6 @@ override.tf.json
 .DS_Store
 .idea/
 .vscode/
+
+# Local test output
+out.json

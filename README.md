@@ -28,6 +28,18 @@ flowchart LR
 
 More detail, with a sequence diagram: [docs/how-it-works.md](docs/how-it-works.md).
 
+## Documentation
+
+| Page | For |
+|---|---|
+| [docs/how-it-works.md](docs/how-it-works.md) | Every step of one run, and what is logged |
+| [docs/permissions.md](docs/permissions.md) | Every permission, and why |
+| [docs/aws.md](docs/aws.md), [docs/gcp.md](docs/gcp.md) | Step-by-step deployment |
+| [REVIEWING.md](REVIEWING.md) | Checking the code before you deploy it |
+| [openapi.yaml](openapi.yaml), [docs/build-your-own.md](docs/build-your-own.md) | The API, to integrate or write your own collector |
+| [MAINTAINING.md](MAINTAINING.md) | For maintainers: layout, tests, releases |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+
 ## The two keys
 
 There are two different secrets. Keep them apart in your head.
@@ -218,13 +230,36 @@ Errors show in the logs as `collector failed` with a `code`.
 
 More: [docs/aws.md](docs/aws.md#troubleshooting) and [docs/gcp.md](docs/gcp.md#troubleshooting).
 
-## Build your own collector
+## API, to integrate or build your own collector
 
-The API contract is [openapi.yaml](openapi.yaml). A summary, with JWE examples in Node and Python and `curl` calls: [docs/build-your-own.md](docs/build-your-own.md).
+You do not have to run this code. Any program that follows the API can send manifests. The full contract is [openapi.yaml](openapi.yaml) (OpenAPI 3.1). Base URL `https://beyondmachines.net/api/v1`, authentication `Authorization: Bearer <collector key>`.
+
+| Method and path | What it does |
+|---|---|
+| `GET /cloud/keys/` | The platform's public encryption keys (JWK set) and whether plaintext is still allowed. No authentication. |
+| `POST /cloud/manifests/` | Send a manifest: account, resources, public addresses and the encrypted 15-minute credential. Verification runs during the request (a few seconds) and the answer is `200` with `verified` or `rejected` and the reason. `409 already_scanned` means a scan ran in the last 7 days. Other errors are in [Troubleshooting](#troubleshooting). |
+| `GET /cloud/manifests/{manifest_id}/` | Status of one manifest (`verified` or `rejected`) and of the scan it started. |
+| `GET /cloud/usage/` | Extra IP address slots used, and resources over the limit in your plan. |
+
+Step-by-step guide with a manifest example, JWE code in Node.js and Python, a test vector and `curl` calls: [docs/build-your-own.md](docs/build-your-own.md).
+
+## Review it before you deploy
+
+This code runs in your account and makes a credential for it, so you should be able to check it. [REVIEWING.md](REVIEWING.md) is a one-hour review path: permissions first, every outbound call, what is sent, a dry run, and how to confirm the deployed code is this code.
+
+How the repository itself is checked:
+
+- Every pull request: tests on Node 22 and 24, Terraform `fmt` and `validate`, and the PR Bouncer security review (Semgrep, Gitleaks and an AI review), posted as a comment on the pull request.
+- GitHub CodeQL code scanning, secret scanning with push protection, and Dependabot alerts.
+- Dependabot keeps GitHub Actions and Terraform providers current. The code itself has no dependencies to update.
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) to report a problem.
+See [SECURITY.md](SECURITY.md) to report a problem. Please do not open a public issue for a security problem.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
