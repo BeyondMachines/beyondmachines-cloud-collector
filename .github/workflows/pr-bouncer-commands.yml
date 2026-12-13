@@ -14,6 +14,6 @@ jobs:
     if: >
       github.event.issue.pull_request &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
-    uses: BeyondMachines/pr-bouncer/.github/workflows/pr-commands.yml@v1
+    uses: BeyondMachines/pr-bouncer/.github/workflows/pr-commands.yml@f5b23a33c60a10168ca78e445a08f410f146a56f # v1
     with:
       upload_to_s3: false
