@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildManifest, filterTags, isoSeconds, manifestProblems, prepareTargets, validateManifest } from '../common/manifest.mjs';
+import { COLLECTOR_VERSION } from '../common/version.mjs';
 
 const base = {
   provider: 'aws',
@@ -31,7 +32,7 @@ test('buildManifest matches the contract example', () => {
   const m = buildManifest({ ...base, targets: [alb, instance] });
   assert.deepEqual(Object.keys(m), ['schema_version', 'provider', 'account', 'manifest_client_id', 'collected_at', 'collector', 'credential_jwe', 'targets']);
   assert.deepEqual(m.account, { aws_account_id: '123456789012' });
-  assert.deepEqual(m.collector, { name: 'bm-cloud-collector', version: '0.1.0' });
+  assert.deepEqual(m.collector, { name: 'bm-cloud-collector', version: COLLECTOR_VERSION });
   assert.deepEqual(manifestProblems(m), []);
   assert.equal(validateManifest(m), m);
 });

@@ -40,8 +40,8 @@ info:
     ## Weekly scan
 
     A verified manifest starts the cloud scan for the organization, dispatched within
-    minutes. At most one cloud scan per organization per 7 days: a manifest sent inside
-    that window gets `409 already_scanned` with `next_scan_allowed_at`. The collector
+    minutes. At most one cloud scan per organization per week: a manifest sent less than
+    6 days after the last cloud scan started gets `409 already_scanned` with `next_scan_allowed_at`. The collector
     should log it and exit normally. It is not an error. No manifest in a week means no
     cloud scan that week.
 
@@ -276,7 +276,7 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     AlreadyScanned:
       description: |
-        A cloud scan for this organization started less than 7 days ago. The manifest is
+        A cloud scan for this organization started less than 6 days ago. The manifest is
         not processed and the credential is discarded unread. The collector should log the
         message and exit normally; this is the expected answer when it runs more often
         than weekly.
@@ -287,9 +287,9 @@ components:
             already_scanned:
               value:
                 error: already_scanned
-                message: One cloud scan per organization per 7 days. The next scan can start from 19 Dec 2026 09:04 UTC.
+                message: One cloud scan per organization per week, at least 6 days apart. The next scan can start from 18 Dec 2026 09:04 UTC.
                 last_scan_started_at: '2026-12-12T09:04:00Z'
-                next_scan_allowed_at: '2026-12-19T09:04:00Z'
+                next_scan_allowed_at: '2026-12-18T09:04:00Z'
     TooManyRequests:
       description: A manifest for this account is still pending, or the key sent one less than 5 minutes ago.
       headers:

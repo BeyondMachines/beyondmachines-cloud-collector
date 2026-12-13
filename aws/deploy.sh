@@ -52,7 +52,7 @@ echo "Package ${BUILD_DIR}/collector.zip (${CODE_HASH})"
 
 step "Preparing the artifact bucket"
 ARTIFACT_BUCKET="${ARTIFACT_BUCKET:-bm-cloud-collector-${ACCOUNT_ID}-${AWS_REGION}}"
-if aws s3api head-bucket --bucket "${ARTIFACT_BUCKET}" --expected-bucket-owner "${ACCOUNT_ID}" 2>/dev/null; then
+if aws s3api head-bucket --bucket "${ARTIFACT_BUCKET}" --expected-bucket-owner "${ACCOUNT_ID}" >/dev/null 2>&1; then
   echo "Using existing bucket ${ARTIFACT_BUCKET}"
 else
   echo "Creating bucket ${ARTIFACT_BUCKET}"
@@ -81,8 +81,11 @@ STACK_EXISTS=false
 if aws cloudformation describe-stacks --stack-name "${STACK_NAME}" >/dev/null 2>&1; then STACK_EXISTS=true; fi
 if [ -z "${BM_API_KEY:-}" ]; then
   if [ "${STACK_EXISTS}" = true ]; then
-    printf 'Collector key (press Enter to keep the stored key): '
+    echo "Updating stack ${STACK_NAME} in account ${ACCOUNT_ID} (${AWS_REGION})."
+    printf 'Press Enter to keep the stored collector key, or paste a new one (input hidden): '
   else
+    echo "New install: no stack ${STACK_NAME} in account ${ACCOUNT_ID} (${AWS_REGION})."
+    echo "If you expected an update, press Ctrl+C and check AWS_PROFILE and AWS_REGION."
     printf 'Collector key from the BeyondMachines platform (input hidden): '
   fi
   read -rs BM_API_KEY

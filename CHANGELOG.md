@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-13
+
+### Changed
+
+- The platform now allows a new cloud scan 6 days after the last one (was 7). A weekly schedule fires a few seconds earlier or later each week, so with exactly 7 days about every other run was refused with `409 already_scanned`. Documentation and `openapi.yaml` updated.
+- Google Cloud is marked beta until it has run in a production project.
+- `deploy.sh` shows the account and stack at the collector key prompt, and says whether this is a new install or an update. Pressing Enter on an update keeps the stored key.
+
+### Fixed
+
+- `deploy.sh` no longer prints the bucket details JSON when the artifact bucket exists.
+
 ## [0.1.0] - 2026-12-13
 
 First public release.
