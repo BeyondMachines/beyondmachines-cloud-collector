@@ -1,0 +1,19 @@
+name: PR Bouncer Commands
+
+# /accept-risk and /false-positive on a pull request. Only owners, members and
+# collaborators can use them.
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  commands:
+    permissions:
+      pull-requests: write
+      statuses: write
+    if: >
+      github.event.issue.pull_request &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    uses: BeyondMachines/pr-bouncer/.github/workflows/pr-commands.yml@v1
+    with:
+      upload_to_s3: false
