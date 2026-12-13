@@ -2,6 +2,19 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `REVIEWING.md`: how to review the code before deploying it, and how to check the deployed code matches this repository.
+- `CONTRIBUTING.md`.
+- README: documentation index, API summary, and how the repository is checked.
+- PR Bouncer security review on every pull request (Semgrep, Gitleaks, AI review).
+
+### Fixed
+
+- CloudFormation: the schedule resource had the same logical ID as the `Schedule` parameter, so the stack failed validation. Renamed to `ScheduleRule`.
+
 ## [0.1.0] - 2026-12-12
 
 First release.

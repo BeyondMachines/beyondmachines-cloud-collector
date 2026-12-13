@@ -4,7 +4,8 @@
 
 Please report security problems privately. Do not open a public issue.
 
-- Email: security@beyondmachines.net
+- GitHub: **Security, Report a vulnerability** on this repository (private), or
+- Email: infosec@beyondmachines.net
 - Include what you found, how to reproduce it, and the collector version (`collector.version` in the manifest, or `version` in the `collector started` log line).
 
 We answer within 3 working days and keep you informed until it is fixed. We credit reporters who want it.
