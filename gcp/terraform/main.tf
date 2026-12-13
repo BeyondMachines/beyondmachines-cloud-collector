@@ -187,7 +187,7 @@ resource "google_cloudfunctions2_function" "collector" {
   labels      = var.labels
 
   build_config {
-    runtime         = "nodejs22"
+    runtime         = "nodejs26"
     entry_point     = "collect"
     service_account = google_service_account.build.id
     source {

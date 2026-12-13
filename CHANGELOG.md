@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-13
+
+### Changed
+
+- Runtime Node.js 26 (was 22) on AWS Lambda and Google Cloud. Node.js 22 reaches end of support on Lambda on 30 May 2027 and on Google Cloud on 30 April 2027; Node.js 26 is supported until April 2029. **Redeploy to move to the new runtime.** The code is unchanged.
+- CI tests on Node.js 24 and 26. Local runs need Node.js 24 or later.
+- `openapi.yaml` in this repository is now the single source of truth for the API.
+
+### Added
+
+- README: why the collector exists and the ways to use it.
+
 ## [0.1.1] - 2026-12-13
 
 ### Changed

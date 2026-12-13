@@ -147,7 +147,7 @@ resource "aws_lambda_function" "collector" {
   function_name                  = var.name_prefix
   description                    = "BeyondMachines cloud collector"
   role                           = aws_iam_role.collector.arn
-  runtime                        = "nodejs22.x"
+  runtime                        = "nodejs26.x"
   architectures                  = ["arm64"]
   handler                        = "aws/index.handler"
   memory_size                    = 256

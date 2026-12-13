@@ -1,5 +1,23 @@
 # BeyondMachines cloud collector
 
+## Why this exists
+
+External vulnerability scanners work on IP addresses, not host names. In the cloud, public addresses change all the time: instances restart, load balancers scale, NAT gateways are replaced. A scan list made last week is already out of date. Worse, an address you released may now belong to someone else, and you would be scanning their system.
+
+Some enterprise tools solve this with a deep integration into your cloud account. That works, but it is expensive, and it usually needs broad read access to the whole account.
+
+This collector does one narrow job. It runs in your account once a week, finds what is exposed to the internet, and hands the list to a scanner straight away, so the scan runs before the addresses change. It needs only list and describe rights on network resources.
+
+## Ways to use it
+
+- **With BeyondMachines attack surface monitoring.** This is the main use. The collector sends the list to the BeyondMachines platform, which confirms the resources are yours and scans them within minutes. See [How it works](#how-it-works).
+- **Your own tooling, BeyondMachines scanning.** If you are a BeyondMachines customer, you do not have to run this code. Any program that follows the [API](#api-to-integrate-or-build-your-own-collector) can send the list. The contract is [openapi.yaml](openapi.yaml).
+- **Your own scanner.** The code is MIT licensed. The listing code (`aws/enumerate.mjs`, `gcp/enumerate.mjs`) returns a plain list of resources and addresses that you can feed into any scanner. With `BM_DRY_RUN=true` the collector writes the list to its log and sends nothing.
+
+Not a customer yet? See the [product overview](https://beyondmachines.net/product/), [pricing](https://beyondmachines.net/pricing/), or [ask for a demo](https://beyondmachines.net/demo/).
+
+## What it does
+
 A small function that runs in your own cloud account once a week.
 
 - It lists your resources that have public IPv4 addresses.
@@ -8,7 +26,7 @@ A small function that runs in your own cloud account once a week.
 - It sends the list and the encrypted credential to BeyondMachines.
 - BeyondMachines uses the credential once to confirm the resources are yours, discards it, and scans the confirmed addresses.
 
-Open source, MIT licence. Node.js 22, **zero third-party dependencies**: the code you read here is all the code that runs. On AWS it uses the AWS SDK that the Lambda runtime already ships. Encryption uses Node's built-in `node:crypto`.
+Open source, MIT licence. Node.js 26, **zero third-party dependencies**: the code you read here is all the code that runs. On AWS it uses the AWS SDK that the Lambda runtime already ships. Encryption uses Node's built-in `node:crypto`.
 
 Supported: **AWS** (Lambda), in production use, and **Google Cloud** (Cloud Functions), in beta. Azure is planned, see [azure/README.md](azure/README.md).
 
@@ -253,7 +271,7 @@ This code runs in your account and makes a credential for it, so you should be a
 
 How the repository itself is checked:
 
-- Every pull request: tests on Node 22 and 24, Terraform `fmt` and `validate`, and the PR Bouncer security review (Semgrep, Gitleaks and an AI review), posted as a comment on the pull request.
+- Every pull request: tests on Node 24 and 26, Terraform `fmt` and `validate`, and the PR Bouncer security review (Semgrep, Gitleaks and an AI review), posted as a comment on the pull request.
 - GitHub CodeQL code scanning, secret scanning with push protection, and Dependabot alerts.
 - Dependabot keeps GitHub Actions and Terraform providers current. The code itself has no dependencies to update.
 

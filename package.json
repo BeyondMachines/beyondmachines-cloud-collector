@@ -1,12 +1,12 @@
 {
   "name": "bm-cloud-collector",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Lists public cloud addresses in your account and submits them to BeyondMachines for attack surface scanning.",
   "type": "module",
   "private": true,
   "license": "MIT",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --test"
