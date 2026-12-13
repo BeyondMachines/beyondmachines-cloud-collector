@@ -2,26 +2,9 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-13
 
-### Added
-
-- `REVIEWING.md`: how to review the code before deploying it, and how to check the deployed code matches this repository.
-- `CONTRIBUTING.md`.
-- README: documentation index, API summary, and how the repository is checked.
-- PR Bouncer security review on every pull request (Semgrep, Gitleaks, AI review).
-
-### Changed
-
-- The platform now publishes its encryption key and refuses unencrypted credentials. This release pins that key (`bm-cloud-2027`, thumbprint `hOHChpkG6mfVqvfueTm1VoQb6P3XCJN2-uaJnCCyjk8`) for use when the key endpoint cannot be reached.
-
-### Fixed
-
-- CloudFormation: the schedule resource had the same logical ID as the `Schedule` parameter, so the stack failed validation. Renamed to `ScheduleRule`.
-
-## [0.1.0] - 2026-12-12
-
-First release.
+First public release.
 
 ### Added
 
@@ -38,3 +21,8 @@ First release.
 - Dry run (`BM_DRY_RUN=true`).
 - JWE interop vector script for platform tests.
 - Documentation for AWS, Google Cloud, permissions and building your own collector.
+- `REVIEWING.md`: how to review the code before deploying it, and how to check the deployed code matches this repository.
+- `CONTRIBUTING.md`.
+- README: documentation index, API summary, and how the repository is checked.
+- PR Bouncer security review on every pull request (Semgrep, Gitleaks, AI review). GitHub Actions pinned to commit SHAs.
+- Pinned platform encryption key `bm-cloud-2027` (JWK thumbprint `hOHChpkG6mfVqvfueTm1VoQb6P3XCJN2-uaJnCCyjk8`), used only when the key endpoint cannot be reached. The platform publishes this key and refuses unencrypted credentials.
