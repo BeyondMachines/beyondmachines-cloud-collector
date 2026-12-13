@@ -1,4 +1,4 @@
-// AWS Lambda entry point (handler: aws/index.handler, runtime nodejs22.x).
+// AWS Lambda entry point (handler: aws/index.handler, runtime nodejs26.x).
 // Uses the AWS SDK v3 that the Lambda runtime already includes, so the
 // deployment package has no dependencies.
 import { DescribeAddressesCommand, DescribeInstancesCommand, DescribeNetworkInterfacesCommand, DescribeRegionsCommand, EC2Client } from '@aws-sdk/client-ec2';

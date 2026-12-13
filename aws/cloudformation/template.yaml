@@ -144,7 +144,7 @@ Resources:
     Properties:
       FunctionName: !Ref NamePrefix
       Description: BeyondMachines cloud collector
-      Runtime: nodejs22.x
+      Runtime: nodejs26.x
       Architectures: [arm64]
       Handler: aws/index.handler
       MemorySize: 256

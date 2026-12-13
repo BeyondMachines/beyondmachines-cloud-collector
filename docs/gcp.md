@@ -8,7 +8,7 @@ This guide assumes you have never deployed a Cloud Function. It takes about 15 m
 
 | Resource | Name | Purpose |
 |---|---|---|
-| Cloud Function (2nd gen) | `bm-cloud-collector` | The collector (Node.js 22, 256 MB, 5 minute timeout, one instance) |
+| Cloud Function (2nd gen) | `bm-cloud-collector` | The collector (Node.js 26, 256 MB, 5 minute timeout, one instance) |
 | Custom role | `bm_cloud_collector_reader` | Five read-only list permissions |
 | Service account | `bm-cloud-collector` | The function's identity |
 | Service account | `bm-cloud-collector-verify` | Read-only account whose 15-minute token goes to BeyondMachines |
@@ -117,7 +117,7 @@ Terraform asks for the key variable even on destroy; any value of 10 or more cha
 | Symptom | Cause and fix |
 |---|---|
 | Build fails with a permission error | The build service account lacks a role, or an organization policy blocks it. Check Cloud Build logs. Org policies such as "restrict service account creation" can also block the install. |
-| Function deploy fails on `nodejs22` | The region does not offer Node.js 22 yet. Use another region. |
+| Function deploy fails on `nodejs26` | The region does not offer Node.js 26 yet. Use another region. |
 | Scheduler shows 403 | The scheduler account lacks `roles/run.invoker`. Run `terraform apply` again. |
 | `gcp_list_failed` | The Compute Engine API is off, or the function account lacks the custom role. |
 | `verify_account` | The verify account is missing, or the function account lost `roles/iam.serviceAccountTokenCreator` on it. Run `terraform apply` again. |

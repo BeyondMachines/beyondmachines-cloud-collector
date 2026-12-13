@@ -1,4 +1,4 @@
-// Small fetch helpers with timeouts. Uses the global fetch of Node 22.
+// Small fetch helpers with timeouts. Uses the global fetch of Node.js.
 import { CollectorError } from './errors.mjs';
 
 export async function readJson(res) {

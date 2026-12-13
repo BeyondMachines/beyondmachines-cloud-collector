@@ -6,7 +6,7 @@ This guide assumes you have never deployed a Lambda function. It takes about 10 
 
 | Resource | Name | Purpose |
 |---|---|---|
-| Lambda function | `bm-cloud-collector` | The collector (Node.js 22, arm64, 256 MB, 5 minute timeout, one copy at a time) |
+| Lambda function | `bm-cloud-collector` | The collector (Node.js 26, arm64, 256 MB, 5 minute timeout, one copy at a time) |
 | IAM role | `bm-cloud-collector` | The function's identity |
 | IAM role | `bm-cloud-collector-verify` | Read-only role whose 15-minute session goes to BeyondMachines |
 | Secret | `bm-cloud-collector/api-key` (CloudFormation) or SSM parameter `/bm-cloud-collector/api-key` (Terraform) | The collector key |

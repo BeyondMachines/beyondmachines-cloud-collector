@@ -4,9 +4,9 @@ Notes for the people who keep this repository working. Written for a team that m
 
 ## Why Node.js
 
-- **Zero dependencies.** Node 22 has everything the collector needs built in: `fetch`, `node:crypto`, `node:test`. There is no `npm install`, no lock file, no supply chain to watch. Customers can read every line that runs in their account.
+- **Zero dependencies.** Node 26 has everything the collector needs built in: `fetch`, `node:crypto`, `node:test`. There is no `npm install`, no lock file, no supply chain to watch. Customers can read every line that runs in their account.
 - **Built-in crypto for the envelope.** `node:crypto` does RSA-OAEP with SHA-256 (`publicEncrypt` with `oaepHash: 'sha256'`) and AES-256-GCM (`createCipheriv('aes-256-gcm')`). That is the whole JWE (`RSA-OAEP-256` + `A256GCM`). Python would need the `cryptography` package, which is a compiled dependency that must be bundled per platform.
-- **AWS SDK for free.** The Lambda `nodejs22.x` runtime ships AWS SDK v3. The function uses it without packaging it.
+- **AWS SDK for free.** The Lambda `nodejs26.x` runtime ships AWS SDK v3. The function uses it without packaging it.
 - **No build step.** The code is plain ES modules (`.mjs`). The deploy zips the files as they are. Terraform zips them itself with `archive_file`.
 
 ## Layout
@@ -67,7 +67,7 @@ JavaScript notes for Python readers:
 node --test
 ```
 
-No install. Node 22 or later. Tests use no network and no cloud credentials. To run one file: `node --test test/jwe.test.mjs`.
+No install. Node 24 or later. Tests use no network and no cloud credentials. To run one file: `node --test test/jwe.test.mjs`.
 
 Terraform checks (need internet access to download providers):
 
@@ -78,7 +78,7 @@ terraform -chdir=aws/terraform validate
 # same for gcp/terraform
 ```
 
-CI (`.github/workflows/test.yml`) runs both on every push and pull request, on Node 22 and the next LTS.
+CI (`.github/workflows/test.yml`) runs both on every push and pull request, on Node 26 (the deployed runtime) and Node 24.
 
 ## Dependencies
 
@@ -94,11 +94,11 @@ Once a year, and when a provider announces a deprecation:
    - AWS Lambda runtimes: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html
    - Cloud Functions runtimes: https://cloud.google.com/functions/docs/runtime-support
 2. Move to the newest LTS both providers support, in **one commit**:
-   - `aws/cloudformation/template.yaml`: `Runtime: nodejs22.x`
-   - `aws/terraform/main.tf`: `runtime = "nodejs22.x"`
-   - `gcp/terraform/main.tf`: `runtime = "nodejs22"`
-   - `.github/workflows/test.yml`: the Node matrix
-   - `package.json`: `engines.node`, and the docs that say "Node.js 22"
+   - `aws/cloudformation/template.yaml`: `Runtime: nodejs26.x`
+   - `aws/terraform/main.tf`: `runtime = "nodejs26.x"`
+   - `gcp/terraform/main.tf`: `runtime = "nodejs26"`
+   - `.github/workflows/test.yml`: the Node matrix. The check names change with it, so update the required checks of `main` (Settings, Branches) in the same change, or the pull request cannot merge.
+   - `package.json`: `engines.node`, and the docs that say "Node.js 26"
 3. Run `node --test` on the new Node version locally and in CI.
 4. Deploy to a test account (AWS and GCP) and run it once, with `BM_DRY_RUN=true` first.
 5. Release (below).
@@ -127,4 +127,4 @@ When the platform replaces its key (every 2 years, or at once on suspicion), rel
 
 ## Contract changes
 
-`openapi.yaml` is a copy. The source is in the platform repository. When it changes, copy it here and check `common/manifest.mjs` (fields, limits, resource types) and `common/submit.mjs` (answers) against it.
+`openapi.yaml` in this repository is the API contract, the single source of truth. The platform links to it and follows it; there is no other copy. A change to the API is made here and in the platform in the same release. Check `common/manifest.mjs` (fields, limits, resource types) and `common/submit.mjs` (answers) against it.

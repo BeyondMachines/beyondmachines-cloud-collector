@@ -94,6 +94,6 @@ If you would rather run your own code, the API contract is [openapi.yaml](openap
 
 ## How this repository is checked
 
-- Every pull request runs the tests on Node 22 and 24, Terraform validation, and the PR Bouncer security review (Semgrep, Gitleaks and an AI review). The review is posted as a comment on the pull request.
+- Every pull request runs the tests on Node 24 and 26, Terraform validation, and the PR Bouncer security review (Semgrep, Gitleaks and an AI review). The review is posted as a comment on the pull request.
 - GitHub CodeQL, secret scanning with push protection, and Dependabot alerts are on.
 - Report a security problem: [SECURITY.md](SECURITY.md).
